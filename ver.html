@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AMIGO INVISIBLE</title>
+<style>
+  body { margin: 0; padding: 40px 16px; font-family: system-ui, sans-serif; background: #f4f1ec; color: #222; text-align: center; }
+  h1 { color: #b3261e; }
+  button { padding: 16px 24px; border: 0; border-radius: 8px; background: #b3261e; color: #fff; font-weight: 700; font-size: 16px; }
+  #resultado { font-size: 32px; font-weight: 700; margin-top: 24px; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+  <h1>AMIGO INVISIBLE</h1>
+  <p>Asegúrate de que nadie mira tu pantalla.</p>
+  <button id="ver" type="button">VER MI AMIGO INVISIBLE</button>
+  <p id="resultado" role="status"></p>
+<script>
+  function descubrir(codigo) {
+    const bin = atob(codigo.replace(/-/g, '+').replace(/_/g, '/'));
+    const todo = Uint8Array.from(bin, c => c.charCodeAt(0));
+    if (todo.length !== 144) throw new Error('enlace incompleto');
+    const datos = todo.slice(16).map((b, i) => b ^ todo[i % 16]);
+    return new TextDecoder().decode(datos.slice(0, datos.indexOf(0)));
+  }
+  const resultado = document.getElementById('resultado');
+  document.getElementById('ver').onclick = () => {
+    try { resultado.textContent = descubrir(location.hash.slice(1)); }
+    catch (e) { resultado.textContent = 'Enlace no válido. Pide que te lo envíen otra vez.'; }
+  };
+  window.onhashchange = () => { resultado.textContent = ''; };
+</script>
+</body>
+</html>

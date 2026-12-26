@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AMIGO INVISIBLE</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px; font-family: system-ui, sans-serif; background: #f4f1ec; color: #222; }
+  main { max-width: 440px; margin: 0 auto; background: #fff; padding: 24px; border-radius: 16px; box-shadow: 0 4px 18px rgba(0,0,0,.08); }
+  h1 { margin: 0 0 4px; text-align: center; color: #b3261e; }
+  #ayuda { text-align: center; color: #555; }
+  label { display: block; margin: 16px 0 6px; font-weight: 600; }
+  input { width: 100%; padding: 12px; font-size: 16px; border: 1px solid #bbb; border-radius: 8px; }
+  .botones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  .botones button { flex: 1 1 160px; padding: 12px; border: 0; border-radius: 8px; font-weight: 700; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  [hidden] { display: none !important; }
+  #btnAnadir { background: #1f6f43; }
+  #btnFinalizar { background: #b3261e; }
+  #mensaje { min-height: 1.4em; margin: 12px 0 0; color: #b3261e; text-align: center; }
+  ol { padding-left: 22px; }
+  li { padding: 6px 0; border-bottom: 1px solid #eee; }
+  li button { float: right; border: 0; background: none; color: #b3261e; cursor: pointer; }
+  small { color: #777; }
+  #envios li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  #envios a { padding: 8px 12px; border-radius: 8px; background: #1f6f43; color: #fff; text-decoration: none; font-weight: 700; }
+  #envios a.hecho { background: #999; }
+  #btnNuevo { width: 100%; padding: 10px; border: 1px solid #bbb; border-radius: 8px; background: #fff; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <h1>AMIGO INVISIBLE</h1>
+  <p id="ayuda"></p>
+
+  <form id="formulario" novalidate autocomplete="off">
+    <label for="nombre">NOMBRE</label>
+    <input id="nombre" type="text" maxlength="40">
+
+    <label for="telefono">TELÉFONO</label>
+    <input id="telefono" type="tel" inputmode="numeric" maxlength="11" placeholder="600 123 456">
+
+    <div class="botones">
+      <button id="btnAnadir" type="submit" disabled>AÑADIR NUEVO PARTICIPANTE</button>
+      <button id="btnFinalizar" type="button" disabled hidden>FINALIZAR Y ENVIAR</button>
+    </div>
+  </form>
+
+  <p id="mensaje" role="status"></p>
+  <ol id="lista"></ol>
+  <section id="sorteo" hidden>
+    <ol id="envios"></ol>
+    <button id="btnNuevo" type="button">NUEVO SORTEO</button>
+  </section>
+</main>
+
+<script>
+  const CIFRAS_TELEFONO = 9;   // cifras que debe tener el teléfono
+  const MIN_PARTICIPANTES = 3; // con 2 no hay sorpresa
+
+  const participantes = [];    // el primero es el número que envía
+  const $ = id => document.getElementById(id);
+  const formulario = $('formulario'), nombre = $('nombre'), telefono = $('telefono');
+  const btnAnadir = $('btnAnadir'), btnFinalizar = $('btnFinalizar');
+
+  const limpiarTelefono = t => t.replace(/\s/g, '');
+
+  function datosValidos() {
+    const letrasYNumeros = nombre.value.match(/[\p{L}\p{N}]/gu) || [];
+    const patron = new RegExp(`^\\d{${CIFRAS_TELEFONO}}$`);
+    return letrasYNumeros.length >= 3 && patron.test(limpiarTelefono(telefono.value));
+  }
+
+  // Devuelve el participante escrito en los campos, o null si no se puede añadir
+  function leerCampos() {
+    if (!datosValidos()) return null;
+    const nuevo = { nombre: nombre.value.trim(), telefono: limpiarTelefono(telefono.value) };
+    if (participantes.some(p => p.nombre.toLowerCase() === nuevo.nombre.toLowerCase())) {
+      $('mensaje').textContent = 'Ese nombre ya está en la lista (añade el apellido o un apodo).';
+      return null;
+    }
+    if (participantes.some(p => p.telefono === nuevo.telefono)) {
+      $('mensaje').textContent = 'Ese teléfono ya está en la lista.';
+      return null;
+    }
+    return nuevo;
+  }
+
+  function actualizar() {
+    const valido = datosValidos();
+    btnAnadir.disabled = !valido;
+    btnFinalizar.disabled = !valido;
+    btnFinalizar.hidden = participantes.length === 0;
+    $('ayuda').textContent = participantes.length === 0
+      ? 'Primero, el nombre y el número desde el que se enviarán los wasaps.'
+      : `Participantes añadidos: ${participantes.length}`;
+  }
+
+  function pintarLista() {
+    $('lista').replaceChildren(...participantes.map((p, i) => {
+      const li = document.createElement('li');
+      li.textContent = `${p.nombre} · ${p.telefono} `;
+      const extra = document.createElement(i === 0 ? 'small' : 'button');
+      extra.textContent = i === 0 ? '(envía)' : 'Quitar';
+      if (i > 0) {
+        extra.type = 'button';
+        extra.onclick = () => { participantes.splice(i, 1); pintarLista(); actualizar(); };
+      }
+      li.append(extra);
+      return li;
+    }));
+  }
+
+  function anadir(p) {
+    participantes.push(p);
+    formulario.reset();
+    $('mensaje').textContent = '';
+    pintarLista();
+    actualizar();
+    nombre.focus();
+  }
+
+  formulario.addEventListener('input', () => { $('mensaje').textContent = ''; actualizar(); });
+
+  formulario.addEventListener('submit', e => {
+    e.preventDefault();
+    const p = leerCampos();
+    if (p) anadir(p);
+  });
+
+  // Añade a quien esté escrito en los campos y cierra la lista
+  btnFinalizar.addEventListener('click', () => {
+    const p = leerCampos();
+    if (!p) return;
+    if (participantes.length + 1 < MIN_PARTICIPANTES) {
+      $('mensaje').textContent = `Hacen falta al menos ${MIN_PARTICIPANTES} participantes. Pulsa AÑADIR.`;
+      return;
+    }
+    if (!publicada) {
+      $('mensaje').textContent = 'Para sortear, publica antes esta página y ver.html en internet.';
+      return;
+    }
+    anadir(p);
+    formulario.hidden = true;
+    document.querySelectorAll('li button').forEach(b => b.remove());
+    enviarWhatsApps(participantes);
+  });
+
+  // ---------- Sorteo y envío ----------
+  const PREFIJO = '34';                 // prefijo del país (España)
+  const CLAVE = 'amigoInvisible';
+  const URL_VER = new URL('ver.html', location.href).href;
+  const publicada = location.protocol.startsWith('http');
+
+  function azar(n) {                    // entero aleatorio entre 0 y n-1
+    const limite = 4294967296 - (4294967296 % n), v = new Uint32Array(1);
+    do { crypto.getRandomValues(v); } while (v[0] >= limite);
+    return v[0] % n;
+  }
+
+  // Baraja hasta que a nadie le toque su propio nombre
+  function sortear(n) {
+    const r = [...Array(n).keys()];
+    do {
+      for (let i = n - 1; i > 0; i--) {
+        const j = azar(i + 1);
+        [r[i], r[j]] = [r[j], r[i]];
+      }
+    } while (r.some((v, i) => v === i));
+    return r;
+  }
+
+  // Oculta el nombre (no es un cifrado seguro): 16 bytes de clave + 128 bytes mezclados
+  function ocultar(texto) {
+    const clave = crypto.getRandomValues(new Uint8Array(16));
+    const datos = crypto.getRandomValues(new Uint8Array(128)); // relleno: oculta la longitud
+    const bytes = new TextEncoder().encode(texto);
+    datos.set(bytes);
+    datos[bytes.length] = 0;
+    const todo = [...clave, ...datos.map((b, i) => b ^ clave[i % 16])];
+    return btoa(String.fromCharCode(...todo)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function guardar(envios) {
+    try { localStorage.setItem(CLAVE, JSON.stringify(envios)); } catch (e) {}
+  }
+
+  function enviarWhatsApps(lista) {
+    if (!publicada) return;
+    const tocado = sortear(lista.length);
+    const envios = lista.map((p, i) => ({
+      nombre: p.nombre, telefono: p.telefono,
+      codigo: ocultar(lista[tocado[i]].nombre), hecho: false
+    }));
+    guardar(envios);
+    mostrarEnvios(envios);
+  }
+
+  function mostrarEnvios(envios) {
+    formulario.hidden = true;
+    $('lista').hidden = true;
+    $('sorteo').hidden = false;
+    $('ayuda').textContent = 'Sorteo hecho. Pulsa cada botón y envía el mensaje en WhatsApp.';
+    $('mensaje').textContent = '';
+    $('envios').replaceChildren(...envios.map((e, i) => {
+      const li = document.createElement('li');
+      const quien = document.createElement('span');
+      const a = document.createElement('a');
+      const enlace = `${URL_VER}#${e.codigo}`;
+      quien.textContent = e.nombre;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.href = i === 0 ? enlace : `https://wa.me/${PREFIJO}${e.telefono}?text=` +
+        encodeURIComponent(`Hola, ${e.nombre}. Descubre tu amigo invisible aquí: ${enlace}`);
+      const texto = () => a.textContent = i === 0 ? 'VER EL MÍO' : (e.hecho ? 'ABIERTO ✓' : 'ENVIAR');
+      a.className = e.hecho ? 'hecho' : '';
+      a.onclick = () => { e.hecho = true; a.className = 'hecho'; texto(); guardar(envios); };
+      texto();
+      li.append(quien, a);
+      return li;
+    }));
+  }
+
+  $('btnNuevo').onclick = () => {
+    if (!confirm('Se borrará este sorteo. Si ya has enviado mensajes, tendrás que enviarlos todos otra vez. ¿Seguro?')) return;
+    try { localStorage.removeItem(CLAVE); } catch (e) {}
+    location.reload();
+  };
+
+  actualizar();
+  try {
+    const previo = JSON.parse(localStorage.getItem(CLAVE));
+    if (previo) mostrarEnvios(previo);
+  } catch (e) {}
+</script>
+</body>
+</html>
