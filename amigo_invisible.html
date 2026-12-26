@@ -16,6 +16,7 @@
   .botones button { flex: 1 1 160px; padding: 12px; border: 0; border-radius: 8px; font-weight: 700; color: #fff; cursor: pointer; }
   button:disabled { opacity: .4; cursor: not-allowed; }
   [hidden] { display: none !important; }
+  #btnAgenda { width: 100%; margin-top: 8px; padding: 12px; border: 2px solid #1f6f43; border-radius: 8px; background: #fff; color: #1f6f43; font-weight: 700; cursor: pointer; }
   #btnAnadir { background: #1f6f43; }
   #btnFinalizar { background: #b3261e; }
   #mensaje { min-height: 1.4em; margin: 12px 0 0; color: #b3261e; text-align: center; }
@@ -35,6 +36,8 @@
   <p id="ayuda"></p>
 
   <form id="formulario" novalidate autocomplete="off">
+    <button id="btnAgenda" type="button" hidden>ELEGIR DE LA AGENDA</button>
+
     <label for="nombre">NOMBRE</label>
     <input id="nombre" type="text" maxlength="40">
 
@@ -145,6 +148,33 @@
     formulario.hidden = true;
     document.querySelectorAll('li button').forEach(b => b.remove());
     enviarWhatsApps(participantes);
+  });
+
+  // ---------- Agenda del teléfono (solo en navegadores compatibles) ----------
+  const btnAgenda = $('btnAgenda');
+  btnAgenda.hidden = !(navigator.contacts && navigator.contacts.select);
+
+  // Deja las 9 cifras: quita espacios, guiones y el prefijo de España
+  const normalizar = t => t.replace(/[^\d+]/g, '').replace(/^(\+|00)34/, '').replace(/^34(?=\d{9}$)/, '');
+
+  function elegirNumero(numeros) {
+    if (numeros.length < 2) return numeros[0] || '';
+    const n = prompt('Tiene varios números. Escribe cuál usar:\n' +
+      numeros.map((t, i) => `${i + 1}. ${t}`).join('\n'), '1');
+    return numeros[Number(n) - 1] || '';
+  }
+
+  btnAgenda.addEventListener('click', async () => {
+    try {
+      const [contacto] = await navigator.contacts.select(['name', 'tel'], { multiple: false });
+      if (!contacto) return;           // se canceló la selección
+      nombre.value = (contacto.name?.[0] || '').slice(0, 40);
+      telefono.value = normalizar(elegirNumero([...new Set((contacto.tel || []).map(normalizar))]));
+      actualizar();
+      $('mensaje').textContent = datosValidos() ? '' : 'Revisa el nombre y el teléfono del contacto.';
+    } catch (e) {
+      $('mensaje').textContent = 'No se pudo abrir la agenda. Escribe los datos a mano.';
+    }
   });
 
   // ---------- Sorteo y envío ----------
